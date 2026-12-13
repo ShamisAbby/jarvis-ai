@@ -1,0 +1,14 @@
+Jarvis AI includes ideas and code adapted from:
+
+- OpenJarvis (https://github.com/open-jarvis/OpenJarvis), Apache License 2.0.
+  Ported to PHP: prompt-injection scanner, credential stripper and SSRF checks
+  (api/src/Security/). The Local Agent can use the OpenJarvis server as a local
+  model engine through its OpenAI-compatible API.
+
+- J.A.R.V.I.S. by adewaskar (https://github.com/adewaskar/jarvis), MIT License.
+  Adapted: Local Agent permission policy and credential-path denylist
+  (agent/src/policy.mjs), Claude Code engine via the Claude Agent SDK
+  (agent/src/llm.mjs), voice pipeline ideas.
+
+- World map: Natural Earth 110m land via world-atlas (public domain).
+- Fonts: Rajdhani and Orbitron (SIL Open Font License) via Fontsource.

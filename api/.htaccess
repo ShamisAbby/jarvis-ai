@@ -1,0 +1,10 @@
+# Only index.php is reachable; source, migrations, tests and bin are not.
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^index\.php$ - [L]
+  RewriteRule ^ index.php [L,QSA]
+</IfModule>
+<FilesMatch "^(?!index\.php$).*\.(php|phtml|inc|sql|md|json|lock|sh)$">
+  Require all denied
+</FilesMatch>

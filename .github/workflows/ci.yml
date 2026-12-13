@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]   # main is tested by the deploy workflow
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: PHP API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'          # same as production (Hostinger)
+          extensions: pdo_sqlite, curl, mbstring, intl, zip, openssl
+          coverage: none
+      - name: Lint
+        run: find api -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Tests
+        run: php api/tests/run.php
+
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: web-dist, path: web/dist, retention-days: 7 }
+
+  agent:
+    name: Local Agent
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: agent } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: agent/package-lock.json }
+      - run: npm ci --omit=optional
+      - run: npm test
+
+  secrets-scan:
+    name: No secrets committed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan for credentials
+        run: |
+          set -e
+          if git ls-files | grep -E '(^|/)(\.env|config\.local\.php|storage/config\.php|id_(rsa|ed25519))$'; then
+            echo "::error::A secret-bearing file is tracked"; exit 1; fi
+          if git grep -nE '(sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' -- ':!api/tests/*' ':!api/src/Security/*'; then
+            echo "::error::Credential-like string found"; exit 1; fi

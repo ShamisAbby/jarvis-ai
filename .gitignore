@@ -1,0 +1,26 @@
+# dependencies & builds
+node_modules/
+web/dist/
+release/
+release-*.tar.gz
+
+# secrets & local config — never commit
+.env
+.env.*
+!.env.example
+api/config.local.php
+storage/
+*.sqlite
+*.sqlite-*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+coverage/

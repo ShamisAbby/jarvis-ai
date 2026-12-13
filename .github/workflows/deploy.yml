@@ -1,0 +1,115 @@
+name: Deploy to Hostinger
+
+# Push to main → test → build → upload over SSH → migrate → switch → health check
+# → automatic rollback if the health check fails.
+# Manual rollback: Actions → "Deploy to Hostinger" → Run workflow → rollback_to = <release id> (or "previous").
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_to:
+        description: 'Roll back instead of deploying: a release id (short SHA) or "previous". Leave empty to deploy.'
+        required: false
+        default: ''
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SSH_HOST: ${{ vars.HOSTINGER_SSH_HOST || '77.37.37.66' }}
+  SSH_PORT: ${{ vars.HOSTINGER_SSH_PORT || '65002' }}
+  SSH_USER: ${{ vars.HOSTINGER_SSH_USER || 'u713307449' }}
+  SITE_URL: https://jarvis.shamisaziz.com
+
+jobs:
+  test:
+    if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy
+    needs: [test]
+    if: ${{ always() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check deploy key is configured
+        env: { KEY: '${{ secrets.HOSTINGER_SSH_KEY }}' }
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Secret HOSTINGER_SSH_KEY is not set. Run deploy/setup-deploy-key.sh on your Mac (see README → Deployment)."
+            exit 1
+          fi
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else ssh-keyscan -p "$SSH_PORT" -T 15 "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+          cat > ~/.ssh/config <<CFG
+          Host hostinger
+            HostName $SSH_HOST
+            Port $SSH_PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            ServerAliveInterval 20
+          CFG
+          ssh hostinger 'echo connected: $(php -r "echo PHP_VERSION;") on $(hostname)'
+
+      - name: Roll back
+        if: ${{ github.event.inputs.rollback_to != '' && github.event.inputs.rollback_to != null }}
+        run: |
+          scp -q deploy/remote-deploy.sh hostinger:jarvis-remote-deploy.sh
+          target="${{ github.event.inputs.rollback_to }}"; [ "$target" = previous ] && target=""
+          ssh hostinger "bash jarvis-remote-deploy.sh rollback $target"
+
+      - uses: actions/setup-node@v4
+        if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+
+      - name: Build release
+        if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+        run: |
+          (cd web && npm ci && npm run build)
+          VERSION="$(git rev-parse --short=10 HEAD)"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          bash deploy/build-release.sh "$VERSION"
+          tar -C release -czf "release-$VERSION.tar.gz" .
+
+      - name: Upload and activate
+        if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+        run: |
+          ssh hostinger 'mkdir -p jarvis-app/incoming'
+          scp -q "release-$VERSION.tar.gz" "hostinger:jarvis-app/incoming/$VERSION.tar.gz"
+          scp -q deploy/remote-deploy.sh hostinger:jarvis-remote-deploy.sh
+          ssh hostinger "bash jarvis-remote-deploy.sh deploy $VERSION"
+
+      - name: Health check (auto-rollback on failure)
+        if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            body="$(curl -fsS --max-time 15 "$SITE_URL/api/health" || true)"
+            if echo "$body" | grep -q '"ok":true' && curl -fsS --max-time 15 "$SITE_URL/" | grep -q '<div id="root">'; then
+              echo "Healthy: $body"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::Health check failed — rolling back"
+          ssh hostinger "bash jarvis-remote-deploy.sh rollback" || true
+          exit 1
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
