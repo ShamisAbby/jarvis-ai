@@ -95,8 +95,8 @@ jobs:
       - name: Publish release to the production branch
         if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
         run: |
-          git config user.name "jarvis-deploy[bot]"
-          git config user.email "jarvis-deploy@users.noreply.github.com"
+          git config --global user.name "jarvis-deploy[bot]"
+          git config --global user.email "jarvis-deploy@users.noreply.github.com"
           git fetch origin production --depth=1 || true
           rm -rf /tmp/prod && mkdir /tmp/prod && cd /tmp/prod
           git init -q -b production
