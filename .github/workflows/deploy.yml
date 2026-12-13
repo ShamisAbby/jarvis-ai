@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write   # publishes the built release to the `production` branch
 
 env:
   SSH_HOST: ${{ vars.HOSTINGER_SSH_HOST || '77.37.37.66' }}
@@ -39,17 +39,20 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Check deploy key is configured
+      - name: Check deploy key
+        id: key
         env: { KEY: '${{ secrets.HOSTINGER_SSH_KEY }}' }
         run: |
-          if [ -z "$KEY" ]; then
-            echo "::error::Secret HOSTINGER_SSH_KEY is not set. Run deploy/setup-deploy-key.sh on your Mac (see README → Deployment)."
-            exit 1
+          if [ -n "$KEY" ]; then echo "ssh=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ssh=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::HOSTINGER_SSH_KEY is not set: the release is published to the 'production' branch only. Hostinger Git deployment (hPanel → Git) pulls it. Run deploy/setup-deploy-key.sh to enable SSH deploys with health check and rollback."
           fi
 
       - name: Set up SSH
+        if: steps.key.outputs.ssh == 'true'
         env:
           KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
@@ -70,13 +73,13 @@ jobs:
           ssh hostinger 'echo connected: $(php -r "echo PHP_VERSION;") on $(hostname)'
 
       - name: Roll back
-        if: ${{ github.event.inputs.rollback_to != '' && github.event.inputs.rollback_to != null }}
+        if: ${{ steps.key.outputs.ssh == 'true' && github.event.inputs.rollback_to != '' && github.event.inputs.rollback_to != null }}
         run: |
           scp -q deploy/remote-deploy.sh hostinger:jarvis-remote-deploy.sh
           target="${{ github.event.inputs.rollback_to }}"; [ "$target" = previous ] && target=""
           ssh hostinger "bash jarvis-remote-deploy.sh rollback $target"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
 
@@ -89,8 +92,25 @@ jobs:
           bash deploy/build-release.sh "$VERSION"
           tar -C release -czf "release-$VERSION.tar.gz" .
 
-      - name: Upload and activate
+      - name: Publish release to the production branch
         if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+        run: |
+          git config user.name "jarvis-deploy[bot]"
+          git config user.email "jarvis-deploy@users.noreply.github.com"
+          git fetch origin production --depth=1 || true
+          rm -rf /tmp/prod && mkdir /tmp/prod && cd /tmp/prod
+          git init -q -b production
+          if git -C "$GITHUB_WORKSPACE" rev-parse -q --verify origin/production >/dev/null; then
+            git fetch -q "$GITHUB_WORKSPACE" refs/remotes/origin/production:refs/heads/production-prev && git reset -q --soft production-prev
+          fi
+          cp -R "$GITHUB_WORKSPACE/release/." .
+          printf 'storage/\n' > .gitignore
+          git add -A
+          git commit -q -m "Release $VERSION (from ${GITHUB_SHA::10})" --allow-empty
+          git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" production:production
+
+      - name: Upload and activate (SSH)
+        if: ${{ steps.key.outputs.ssh == 'true' && (github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null) }}
         run: |
           ssh hostinger 'mkdir -p jarvis-app/incoming'
           scp -q "release-$VERSION.tar.gz" "hostinger:jarvis-app/incoming/$VERSION.tar.gz"
@@ -98,7 +118,7 @@ jobs:
           ssh hostinger "bash jarvis-remote-deploy.sh deploy $VERSION"
 
       - name: Health check (auto-rollback on failure)
-        if: ${{ github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null }}
+        if: ${{ steps.key.outputs.ssh == 'true' && (github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null) }}
         run: |
           for i in 1 2 3 4 5 6; do
             body="$(curl -fsS --max-time 15 "$SITE_URL/api/health" || true)"

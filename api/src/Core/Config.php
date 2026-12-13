@@ -80,6 +80,46 @@ final class Config
                 : dirname(__DIR__, 2) . '/storage';
         }
         self::$values = $values;
+        if ($values['APP_KEY'] === '' && self::$source !== null) {
+            self::loadGeneratedSecrets();
+        }
+    }
+
+    /**
+     * When the config file sets no APP_KEY / SETUP_TOKEN, they are generated
+     * once on the server itself and kept in DATA_DIR/secrets.php (mode 0600),
+     * so these secrets never travel through deploy tooling or chat.
+     */
+    private static function loadGeneratedSecrets(): void
+    {
+        $file = rtrim(self::$values['DATA_DIR'], '/') . '/secrets.php';
+        if (!is_file($file)) {
+            if (!is_dir(dirname($file)) && !@mkdir(dirname($file), 0750, true)) {
+                return;
+            }
+            $content = "<?php\n// Generated on the server " . gmdate('c') . ". Keep private; losing APP_KEY makes stored API keys unreadable.\nreturn " . var_export([
+                'APP_KEY' => bin2hex(random_bytes(32)),
+                'SETUP_TOKEN' => bin2hex(random_bytes(12)),
+            ], true) . ";\n";
+            // 'x' = create exclusively: if two requests race, the first writer wins.
+            $fp = @fopen($file, 'x');
+            if ($fp) {
+                @chmod($file, 0600);
+                fwrite($fp, $content);
+                fclose($fp);
+            } else {
+                usleep(200000);
+            }
+        }
+        if (!is_file($file) || filesize($file) === 0) {
+            return;
+        }
+        $generated = require $file;
+        foreach (['APP_KEY', 'SETUP_TOKEN'] as $k) {
+            if (self::$values[$k] === '' && !empty($generated[$k])) {
+                self::$values[$k] = (string) $generated[$k];
+            }
+        }
     }
 
     public static function get(string $key, string $default = ''): string

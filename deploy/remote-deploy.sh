@@ -22,7 +22,7 @@ activate() {
   [ -d "$rel" ] || { echo "No release $1"; exit 1; }
   if command -v rsync >/dev/null 2>&1; then
     rsync -a --delete \
-      --filter='P storage/' --filter='P default.php' --filter='P .well-known/' --filter='P .user.ini' \
+      --filter='P storage/' --filter='P default.php' --filter='P .well-known/' --filter='P .user.ini' --filter='P .git/' --filter='P .gitignore' \
       --exclude='storage/' \
       "$rel/" "$DOCROOT/"
   else

@@ -126,30 +126,33 @@ Audit log of agent actions: `~/.jarvis-agent/audit.log`.
 
 ## Deployment (GitHub → Hostinger)
 
-Pushing to `main` runs `.github/workflows/deploy.yml`:
+Every push to `main` runs `.github/workflows/deploy.yml`:
 
-1. Tests (PHP 8.2 API tests, agent tests, web build, secret scan).
-2. Builds the web app and assembles a release (`deploy/build-release.sh`).
-3. Uploads it over SSH to `~/jarvis-app/releases/<sha>` on Hostinger.
-4. Runs database migrations.
-5. Syncs the release into the web root `domains/shamisaziz.com/public_html/jarvis-ai` — `storage/` (config, uploads, logs) and files it didn't create are never touched.
-6. Health-checks https://jarvis.shamisaziz.com/api/health; **rolls back automatically** if it fails.
+1. **Tests** — PHP 8.2 API tests, agent tests, web type-check/build, secret scan. Nothing deploys if anything fails.
+2. **Build** — builds the web app and assembles the release (`deploy/build-release.sh`).
+3. **Publish** — commits the built release to the **`production`** branch (always).
+4. **Deploy over SSH** *(once the deploy key is set up)* — uploads the release to `~/jarvis-app/releases/<id>`, runs migrations, syncs it into `domains/shamisaziz.com/public_html/jarvis-ai`, health-checks https://jarvis.shamisaziz.com/api/health and **rolls back automatically** if it fails. The last 5 releases are kept.
 
-Manual rollback: GitHub → Actions → *Deploy to Hostinger* → *Run workflow* → `rollback_to` = `previous` or a release id. The last 5 releases are kept on the server.
+`storage/` on the server (config, generated secrets, uploads, logs) and files the deploy did not create are never touched. Database migrations also run automatically on the first request after a deploy.
 
-### One-time: deploy key
+**Manual rollback:** GitHub → Actions → *Deploy to Hostinger* → *Run workflow* → `rollback_to` = `previous` (or a release id).
 
-Run once on your Mac (needs your Hostinger SSH password once, and optionally the `gh` CLI):
+### Turn on fully automatic deploys (one step, on your Mac)
 
 ```bash
 bash deploy/setup-deploy-key.sh
 ```
 
-It creates `~/.ssh/jarvis_deploy`, authorises it on Hostinger and stores it as the GitHub secret `HOSTINGER_SSH_KEY` (plus `HOSTINGER_KNOWN_HOSTS`). Without `gh`, it tells you how to paste the secret in GitHub → Settings → Secrets and variables → Actions.
+It creates `~/.ssh/jarvis_deploy`, authorises it on Hostinger (asks for your SSH password once) and saves it as the GitHub secret `HOSTINGER_SSH_KEY` (+ `HOSTINGER_KNOWN_HOSTS`) using the `gh` CLI — or tells you exactly what to paste in GitHub → Settings → Secrets and variables → Actions. From then on every push to `main` goes live by itself.
 
-### One-time: server configuration
+*Without the key*, the site can still be updated from the `production` branch: hPanel → Websites → jarvis.shamisaziz.com → **Git** → the repository `https://github.com/ShamisAbby/jarvis-ai.git`, branch `production` → **Deploy** (or enable its auto-deployment webhook).
 
-The server reads `~/jarvis-data/config.php` (preferred, outside the web root) or `public_html/jarvis-ai/storage/config.php` (denied to the web, never overwritten by deploys). Template: [deploy/config.example.php](deploy/config.example.php). It holds the database credentials, `APP_KEY` (encrypts stored secrets — never change or lose it) and `SETUP_TOKEN` (to create your account the first time). The database is MySQL from hPanel → Databases.
+### First-time server setup (already done for jarvis.shamisaziz.com)
+
+* MySQL database `u713307449_jarvis` (hPanel → Databases).
+* `public_html/jarvis-ai/storage/config.php` holds the database credentials (template: [deploy/config.example.php](deploy/config.example.php)). `~/jarvis-data/config.php` is also supported and preferred if you have SSH.
+* `APP_KEY` (encrypts stored API keys) and `SETUP_TOKEN` are **generated on the server** on first run into `storage/secrets.php` (mode 600). Back this file up and never change `APP_KEY`.
+* To create your account: open hPanel → File Manager → `public_html/jarvis-ai/storage/secrets.php`, copy `SETUP_TOKEN`, then open https://jarvis.shamisaziz.com and fill in the setup form. The token is useless once the account exists.
 
 ### Server facts (checked)
 

@@ -35,7 +35,7 @@ export function Gate({ status }: { status: AuthStatus }) {
         <form className="form" onSubmit={submit}>
           {setup && (
             <>
-              <div className="field"><label>Setup token</label><input className="input" value={f.setup_token} onChange={set('setup_token')} required autoComplete="off" /><div className="help">From SETUP_TOKEN in the server config (see the README).</div></div>
+              <div className="field"><label>Setup token</label><input className="input" value={f.setup_token} onChange={set('setup_token')} required autoComplete="off" /><div className="help">A one-time token generated on the server. Find SETUP_TOKEN in <code>storage/secrets.php</code> (hPanel → File Manager → public_html/jarvis-ai/storage) — see the README.</div></div>
               <div className="field"><label>Your name</label><input className="input" value={f.display_name} onChange={set('display_name')} required maxLength={100} placeholder="Shamis Aziz" /></div>
             </>
           )}
