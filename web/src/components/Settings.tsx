@@ -301,7 +301,7 @@ function Computer() {
     <div className="form">
       <p className="small">The <b>Jarvis Local Agent</b> is a small program on your computer. It lets Jarvis read live system stats and — only after you approve — open apps, files and links, control music, run your approved scripts and power actions. High-risk actions also ask you in a native dialog on the computer.</p>
       <ol className="small muted" style={{ paddingLeft: 18, lineHeight: 1.5 }}>
-        <li>On your Mac, open the <code>jarvis-ai/agent</code> folder and double-click <code>Start Jarvis Agent.command</code> (needs Node.js 20+).</li>
+        <li>On your Mac, double-click <code>Start Jarvis Agent.command</code> in the jarvis-ai folder (needs Node.js 20+).</li>
         <li>Copy the <b>pairing token</b> it prints and paste it below. The token stays in this browser only.</li>
         <li>In Chrome, allow “access to devices on your local network” if asked.</li>
       </ol>

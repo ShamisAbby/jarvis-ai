@@ -99,7 +99,7 @@ On your Mac:
 ```bash
 cd jarvis-ai/agent
 npm install            # once
-npm start              # or double-click "Start Jarvis Agent.command"
+npm start              # or double-click "Start Jarvis Agent.command" in the project folder
 bash install-autostart.sh   # optional: start automatically at login
 ```
 
@@ -166,7 +166,9 @@ It creates `~/.ssh/jarvis_deploy`, authorises it on Hostinger (asks for your SSH
 ```
 api/            PHP API (index.php front controller, src/, migrations/, tests/)
 web/            React app (src/components, src/lib)
-agent/          Local Agent (src/, test/, Start Jarvis Agent.command)
+agent/          Local Agent (src/, test/, install-autostart.sh)
+Start Jarvis Agent.command            double-click to run the agent (copies the pairing token, opens Jarvis)
+Start Jarvis Agent at Login.command   double-click once to start the agent automatically at login
 deploy/         release build, remote deploy/rollback, config template, deploy-key setup
 docs/           architecture, security, merge notes
 .github/        CI and deployment workflows
