@@ -177,6 +177,29 @@ $fake->queue = array_fill(0, 10, ['text' => '', 'tool_calls' => [['id' => 'x', '
 check('tool loop is bounded', $s === 200 && end($fake->seen)['tools'] === 0, json_encode(array_column($fake->seen, 'tools')));
 $fake->queue = [];
 
+final class RetiredModelProvider extends Provider
+{
+    public array $used = [];
+    public function __construct() { parent::__construct('k', 'gemini-2.5-flash'); }
+    public function complete(string $system, array $messages, array $tools, float $temperature): array
+    {
+        $this->used[] = $this->model;
+        if ($this->model === 'gemini-2.5-flash') {
+            throw new \Jarvis\Ai\ModelUnavailable('This model is no longer available to new users.');
+        }
+        return ['text' => 'Today is Monday.', 'tool_calls' => []];
+    }
+    public function models(): array { return ['gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'text-embedding-004', 'gemini-2.5-flash']; }
+}
+$retired = new RetiredModelProvider();
+Provider::$fake = $retired;
+[$s, $c] = call('POST', '/chat', ['message' => 'what is the date today']);
+check('retired model is replaced automatically', $s === 200 && ($c['reply'] ?? '') === 'Today is Monday.', json_encode([$c, $retired->used]));
+[, $set] = call('GET', '/settings');
+check('replacement model is remembered', $set['model'] === 'gemini-3.5-flash');
+call('PATCH', '/settings', ['model' => '']);
+Provider::$fake = $fake;
+
 [$s] = call('PATCH', '/settings', ['provider' => 'local']);
 [$s, $c] = call('POST', '/chat', ['message' => 'hello local']);
 check('local provider returns relay payload', $c['status'] === 'relay' && $c['relay']['messages'][0]['role'] === 'system');

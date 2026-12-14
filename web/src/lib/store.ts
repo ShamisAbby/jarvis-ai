@@ -191,7 +191,7 @@ function fail(e: unknown) {
   useStore.setState({ busy: false, voice: 'idle' })
   useStore.getState().toast(msg, 'error')
   // Missing / rejected API key: take the user straight to where it is fixed.
-  if (e instanceof ApiError && e.status === 424 && /API key/i.test(msg)) {
+  if (e instanceof ApiError && e.status === 424 && /API key|model/i.test(msg)) {
     useStore.getState().setDrawer('settings', /ElevenLabs/i.test(msg) ? 'Voice' : 'AI')
   }
 }

@@ -23,6 +23,35 @@ abstract class Provider
     {
     }
 
+    public function model(): string
+    {
+        return $this->model;
+    }
+
+    public function withModel(string $model): static
+    {
+        $c = clone $this;
+        $c->model = $model;
+        return $c;
+    }
+
+    /**
+     * Pick a sensible current model from the provider's own list, so a retired
+     * default never leaves Jarvis speechless.
+     */
+    public function pickModel(): ?string
+    {
+        $models = array_values(array_filter($this->models(), fn ($m) => !preg_match('/embed|tts|audio|image|vision|whisper|dall|moderation|realtime|transcribe|search|aqa|imagen|veo|live|preview-0|exp/i', $m)));
+        foreach (['/claude-sonnet/', '/gemini-[\d.]+-flash(?!-lite)/', '/gemini-[\d.]+-flash/', '/gpt-[\d.]+-mini/', '/gpt-[\d.]+$/', '/./'] as $re) {
+            $hits = array_values(array_filter($models, fn ($m) => preg_match($re, $m)));
+            if ($hits) {
+                rsort($hits, SORT_NATURAL); // newest version first
+                return $hits[0];
+            }
+        }
+        return null;
+    }
+
     abstract public function complete(string $system, array $messages, array $tools, float $temperature): array;
 
     /** @return string[] */
@@ -42,7 +71,7 @@ abstract class Provider
         return match ($name) {
             'anthropic' => new AnthropicProvider($apiKey, $model ?: 'claude-sonnet-5-5'),
             'openai' => new OpenAiProvider($apiKey, $model ?: 'gpt-5-mini', 'https://api.openai.com/v1'),
-            'gemini' => new OpenAiProvider($apiKey, $model ?: 'gemini-2.5-flash', 'https://generativelanguage.googleapis.com/v1beta/openai'),
+            'gemini' => new OpenAiProvider($apiKey, $model ?: 'gemini-3.5-flash-lite', 'https://generativelanguage.googleapis.com/v1beta/openai'),
             'openrouter' => new OpenAiProvider($apiKey, $model ?: 'anthropic/claude-sonnet-4.5', 'https://openrouter.ai/api/v1'),
             default => throw new HttpError(422, "Unknown provider '$name'."),
         };
@@ -56,8 +85,11 @@ abstract class Provider
             if (is_array($msg)) {
                 $msg = json_encode($msg);
             }
+            if ($res['status'] === 404 || preg_match('/model.{0,80}(not found|no longer available|does not exist|deprecated)/i', (string) $msg)) {
+                throw new ModelUnavailable((string) $msg);
+            }
             $status = in_array($res['status'], [401, 403], true) ? 424 : 502;
-            throw new HttpError($status, 'AI provider error (' . $res['status'] . '): ' . $msg);
+            throw new HttpError($status, 'AI provider error (' . $res['status'] . '): ' . mb_substr((string) $msg, 0, 300));
         }
         return $res['data'];
     }

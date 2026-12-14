@@ -87,7 +87,23 @@ final class Assistant
                 ];
             }
             $provider = Provider::make($settings['provider'], Settings::get($userId, $settings['provider'] . '_api_key'), $settings['model']);
-            $result = $provider->complete($system, $messages, $tools, $temperature);
+            try {
+                $result = $provider->complete($system, $messages, $tools, $temperature);
+            } catch (ModelUnavailable $e) {
+                // The model was retired: switch to a current one and remember it.
+                $replacement = null;
+                try {
+                    $replacement = $provider->pickModel();
+                } catch (\Throwable) {
+                }
+                if (!$replacement || $replacement === $provider->model()) {
+                    throw new HttpError(424, 'The AI model "' . $provider->model() . '" is not available. Choose another in Settings → AI → Load list.');
+                }
+                Settings::save($userId, ['model' => $replacement]);
+                Audit::log($userId, 'ai.model_switched', ['from' => $provider->model(), 'to' => $replacement], $ip);
+                $settings['model'] = $replacement;
+                $result = $provider->withModel($replacement)->complete($system, $messages, $tools, $temperature);
+            }
             $out = self::handleAssistant($userId, $convId, $result, $ip, false);
             if ($out['status'] !== 'continue') {
                 return $out;
