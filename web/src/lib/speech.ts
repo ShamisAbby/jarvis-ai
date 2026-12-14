@@ -234,7 +234,11 @@ export function listenOnce(lang: string, onInterim: (t: string) => void, onLevel
     rec.onerror = (e) => {
       cleanup()
       if (e.error === 'no-speech' || e.error === 'aborted') resolve('')
-      else reject(new Error(e.error === 'not-allowed' ? 'Microphone permission was denied.' : `Speech recognition error: ${e.error}`))
+      else reject(new Error(
+        e.error === 'not-allowed' ? 'Microphone permission was denied. Allow it in the address bar (🔒 → Microphone).'
+        : e.error === 'audio-capture' ? 'No microphone could be opened. Check System Settings → Privacy → Microphone for your browser.'
+        : e.error === 'network' ? 'Speech recognition needs an internet connection.'
+        : `Speech recognition error: ${e.error}`))
     }
     rec.onend = () => {
       cleanup()
@@ -263,7 +267,9 @@ export function wakeWord(lang: string, name: string, onWake: (rest: string) => v
   const re = new RegExp(`\\b(?:hey|okay|ok|hi)?\\s*${name.replace(/[^a-z]/gi, '')}\\b[,.!?]?\\s*(.*)$`, 'i')
   rec.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const m = e.results[i][0].transcript.match(re)
+      const said = e.results[i][0].transcript
+      // No name = open mode: every sentence counts.
+      const m = name ? said.match(re) : [said, said]
       if (m && e.results[i].isFinal) {
         alive = false
         rec.abort()

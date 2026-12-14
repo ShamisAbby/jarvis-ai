@@ -8,7 +8,8 @@ const TABS = ['General', 'AI', 'Voice', 'Location', 'Computer', 'Integrations', 
 type Tab = (typeof TABS)[number]
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<Tab>('General')
+  const initial = useStore((s) => s.settingsTab)
+  const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(initial) ? (initial as Tab) : 'General')
   return (
     <>
       <div className="tabs">
@@ -167,7 +168,7 @@ function AiSettings() {
 
 function VoiceSettings() {
   const { settings, saveSettings, say, toast } = useStore()
-  const f = useForm(['voice_engine', 'voice_name', 'voice_rate', 'voice_pitch', 'speech_lang', 'elevenlabs_voice_id', 'auto_speak', 'wake_word'])
+  const f = useForm(['voice_engine', 'voice_name', 'voice_rate', 'voice_pitch', 'speech_lang', 'elevenlabs_voice_id', 'auto_speak', 'listen_mode', 'clap_wake'])
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(browserVoices())
   const [elKey, setElKey] = useState('')
   useEffect(() => {
@@ -215,7 +216,14 @@ function VoiceSettings() {
         <input className="input" value={f.v.speech_lang} onChange={(e) => f.set('speech_lang', e.target.value)} maxLength={16} />
       </Field>
       <label className="check"><input type="checkbox" checked={f.v.auto_speak === '1'} onChange={(e) => f.set('auto_speak', e.target.checked ? '1' : '0')} /> Speak every answer (otherwise only when you talk to Jarvis)</label>
-      <label className="check"><input type="checkbox" checked={f.v.wake_word === '1'} onChange={(e) => f.set('wake_word', e.target.checked ? '1' : '0')} /> Wake word: say “Hey {str(settings, 'assistant_name', 'Jarvis')}” (Chrome/Edge, keeps the mic open while the tab is active)</label>
+      <Field label="When should Jarvis listen?" help="Hands-free modes keep the microphone on while Jarvis is open (Chrome or Edge recommended). Jarvis stops listening while it speaks so it doesn't hear itself.">
+        <select className="select" value={f.v.listen_mode || 'push'} onChange={(e) => f.set('listen_mode', e.target.value)}>
+          <option value="push">Only when I click the mic or press Space</option>
+          <option value="wake">Hands-free: when I say “{str(settings, 'assistant_name', 'Jarvis')}” or clap twice, then keep the conversation going</option>
+          <option value="open">Always listening: everything I say is a command (quiet rooms)</option>
+        </select>
+      </Field>
+      <label className="check"><input type="checkbox" checked={f.v.clap_wake !== '0'} disabled={f.v.listen_mode === 'push' || !f.v.listen_mode} onChange={(e) => f.set('clap_wake', e.target.checked ? '1' : '0')} /> Double clap 👏👏 wakes Jarvis (and interrupts it while speaking)</label>
       <div className="row-gap">
         <button className="btn primary" disabled={f.saving}>Save</button>
         <button type="button" className="btn" onClick={() => void say(`Good day, ${str(settings, 'user_title', 'Sir')}. All systems are online.`)}>Test voice</button>

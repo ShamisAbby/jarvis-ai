@@ -30,6 +30,8 @@ final class Settings
         'elevenlabs_voice_id' => ['JBFqnCBsd6RMkjVDRZzb', 'string', 64],
         'speech_lang' => ['en-GB', 'string', 16],
         'wake_word' => ['0', 'bool', null],
+        'listen_mode' => ['wake', 'enum', ['push', 'wake', 'open']],
+        'clap_wake' => ['1', 'bool', null],
         'auto_speak' => ['1', 'bool', null],
         'accent_hue' => ['190', 'string', 3],
         'location_name' => ['Zanzibar, TZ', 'string', 80],

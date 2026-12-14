@@ -67,8 +67,17 @@ export function SystemStatus() {
 }
 
 export function VoiceControl() {
-  const { voice, interim } = useStore()
-  const label = { idle: 'Standby', listening: 'Listening…', thinking: 'Processing…', speaking: 'Speaking…' }[voice]
+  const { voice, interim, settings, saveSettings, clapActive, audioUnlocked, toast } = useStore()
+  const mode = str(settings, 'listen_mode', 'push')
+  const name = str(settings, 'assistant_name', 'Jarvis')
+  const label = { idle: mode === 'push' ? 'Standby' : 'Awaiting command', listening: 'Listening…', thinking: 'Processing…', speaking: 'Speaking…' }[voice]
+  const hint = interim
+    || (mode === 'push' ? 'Click the mic or press Space'
+      : !audioUnlocked ? 'Click anywhere once to switch the microphone on'
+      : mode === 'wake' ? `Say “${name}”${clapActive ? ' or clap twice' : ''}`
+      : `Just speak${clapActive ? ' · clap twice to interrupt' : ''}`)
+  const modes: [string, string][] = [['push', 'PUSH'], ['wake', 'HANDS-FREE'], ['open', 'ALWAYS ON']]
+  const setMode = (m: string) => saveSettings({ listen_mode: m }).catch((e) => toast(e.message, 'error'))
   return (
     <Panel title="Voice Control">
       <div className="voice-row">
@@ -77,10 +86,15 @@ export function VoiceControl() {
         </button>
         <div style={{ minWidth: 0 }}>
           <div className="label">{label}</div>
-          <div className="sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{interim || 'Click the mic or press Space'}</div>
+          <div className="sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{hint}</div>
         </div>
       </div>
       <Wave />
+      <div className="row-gap" role="group" aria-label="Listening mode" style={{ marginTop: 8 }}>
+        {modes.map(([k, l]) => (
+          <button key={k} className={`tb ${mode === k ? 'active' : ''}`} onClick={() => void setMode(k)} title={k === 'push' ? 'Listen only when you click or press Space' : k === 'wake' ? `Say “${name}” or clap twice` : 'Every sentence is a command'}>{l}</button>
+        ))}
+      </div>
     </Panel>
   )
 }

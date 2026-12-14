@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { agent } from './lib/agent'
 import { ApiError, get, post, setUnauthorizedHandler, str, type AuthStatus, type Reminder } from './lib/api'
 import { useStore } from './lib/store'
-import { pauseWake, startWake } from './lib/voiceControl'
+import { applyVoiceSettings, initVoice } from './lib/voiceControl'
 import { Center } from './components/Center'
 import { Drawer } from './components/Drawer'
 import { Gate } from './components/Gate'
@@ -94,12 +94,9 @@ function Hud() {
     return () => clearInterval(t)
   }, [toast, say])
 
-  // Wake word follows the setting.
-  useEffect(() => {
-    if (str(settings, 'wake_word') === '1') startWake()
-    else pauseWake()
-    return () => pauseWake()
-  }, [settings])
+  // Hands-free listening, wake word and double clap follow the settings.
+  useEffect(() => { initVoice() }, [])
+  useEffect(() => { applyVoiceSettings() }, [str(settings, 'listen_mode'), str(settings, 'clap_wake'), str(settings, 'speech_lang'), str(settings, 'assistant_name')])
 
   return (
     <main className="hud">

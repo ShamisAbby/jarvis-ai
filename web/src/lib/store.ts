@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { agent, agentToken } from './agent'
-import { get, patch, post, setCsrf, str, type Action, type AuthStatus, type ChatResult, type Message, type Settings, type SysStatus, type User } from './api'
+import { ApiError, get, patch, post, setCsrf, str, type Action, type AuthStatus, type ChatResult, type Message, type Settings, type SysStatus, type User } from './api'
 import { speak, stopSpeaking } from './speech'
 
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking'
@@ -29,7 +29,10 @@ interface Store {
   sys: SysStatus | null
   netHistory: { rx: number; tx: number }[]
   drawer: string | null
+  settingsTab: string
   toasts: Toast[]
+  clapActive: boolean
+  audioUnlocked: boolean
   lastReply: string
 
   setAuth: (a: AuthStatus) => void
@@ -38,7 +41,7 @@ interface Store {
   setVoice: (v: VoiceState) => void
   setLevel: (l: number) => void
   setInterim: (t: string) => void
-  setDrawer: (d: string | null) => void
+  setDrawer: (d: string | null, tab?: string) => void
   toast: (text: string, kind?: Toast['kind']) => void
   dismissToast: (id: number) => void
   newConversation: () => void
@@ -69,7 +72,10 @@ export const useStore = create<Store>((set, getState) => ({
   sys: null,
   netHistory: [],
   drawer: null,
+  settingsTab: 'General',
   toasts: [],
+  clapActive: false,
+  audioUnlocked: false,
   lastReply: '',
 
   setAuth: (a) => {
@@ -89,10 +95,11 @@ export const useStore = create<Store>((set, getState) => ({
   setVoice: (v) => set({ voice: v }),
   setLevel: (l) => set({ level: l }),
   setInterim: (t) => set({ interim: t }),
-  setDrawer: (d) => set({ drawer: d }),
+  setDrawer: (d, tab) => set(tab ? { drawer: d, settingsTab: tab } : { drawer: d }),
   toast: (text, kind = 'info') => {
+    if (getState().toasts.some((t) => t.text === text)) return // no duplicates
     const id = ++toastId
-    set((s) => ({ toasts: [...s.toasts, { id, text, kind }] }))
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, kind }] }))
     setTimeout(() => getState().dismissToast(id), kind === 'reminder' ? 30000 : 6000)
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
@@ -183,6 +190,10 @@ function fail(e: unknown) {
   const msg = e instanceof Error ? e.message : String(e)
   useStore.setState({ busy: false, voice: 'idle' })
   useStore.getState().toast(msg, 'error')
+  // Missing / rejected API key: take the user straight to where it is fixed.
+  if (e instanceof ApiError && e.status === 424 && /API key/i.test(msg)) {
+    useStore.getState().setDrawer('settings', /ElevenLabs/i.test(msg) ? 'Voice' : 'AI')
+  }
 }
 
 function updateAction(id: number, patchObj: Partial<PendingAction>) {
