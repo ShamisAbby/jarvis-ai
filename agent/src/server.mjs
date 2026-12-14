@@ -11,6 +11,8 @@
  */
 import { createServer } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
+import { realpathSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { audit, loadConfig } from './config.mjs'
 import { RISK, PolicyError } from './policy.mjs'
 import { execute } from './actions.mjs'
@@ -148,7 +150,9 @@ function describe(type, p = {}) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a program (not when imported by tests). pathToFileURL encodes spaces,
+// e.g. ".../Jarvis%20AI/...", so compare URLs the same way.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const cfg = loadConfig()
   const server = createAgent(cfg)
   server.listen(cfg.port, '127.0.0.1', () => {
