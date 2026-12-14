@@ -12,6 +12,7 @@
  * Double clap works in every mode except push (unless you turn it off): it
  * wakes Jarvis up, or interrupts him while he is speaking.
  */
+import { requestReply, wakeReply } from './ack'
 import { str } from './api'
 import { ctx, listenOnce, stopSpeaking, wakeWord, type ListenHandle } from './speech'
 import { useStore } from './store'
@@ -30,8 +31,24 @@ export const listenMode = (): ListenMode => {
   return m === 'wake' || m === 'open' ? m : 'push'
 }
 
-/** Click-to-talk (mic button, Space, the core, a clap, the wake word). Clicking again stops early. */
-export async function toggleListening() {
+const title = () => str(useStore.getState().settings, 'user_title', 'Sir')
+const acknowledging = () => str(useStore.getState().settings, 'acknowledge', '1') === '1'
+const localHour = () => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: str(useStore.getState().settings, 'timezone', 'UTC') }).format(new Date()))
+
+/** Send a spoken request; when Jarvis was called by name or clap, acknowledge it out loud first. */
+async function sendSpoken(text: string, acknowledge: boolean) {
+  const sending = useStore.getState().send(text, { speak: true })
+  const ack = acknowledge && acknowledging() ? requestReply(text, title()) : null
+  if (ack) void useStore.getState().say(ack)
+  await sending
+}
+
+/**
+ * Click-to-talk (mic button, Space, the core) and calls by name / double clap.
+ * `called` = Jarvis was summoned, so he answers "Yes, Sir?" before listening.
+ * Clicking again stops early.
+ */
+export async function toggleListening(called?: 'name' | 'clap') {
   const st = useStore.getState()
   if (st.voice === 'listening' && current) {
     current.stop()
@@ -41,6 +58,10 @@ export async function toggleListening() {
   if (st.busy) return
   const hadEars = !!stopEars
   pauseEars()
+  if (called && acknowledging()) {
+    useStore.setState({ voice: 'speaking' })
+    await useStore.getState().say(wakeReply(title(), localHour(), called === 'clap'))
+  }
   useStore.setState({ voice: 'listening', interim: '' })
   // Let the background recogniser release the microphone first.
   if (hadEars) await new Promise((r) => setTimeout(r, 250))
@@ -53,7 +74,7 @@ export async function toggleListening() {
     useStore.setState({ level: 0 })
     if (text) {
       followUp = listenMode() !== 'push'
-      await useStore.getState().send(text, { speak: true })
+      await sendSpoken(text, !!called)
     } else {
       followUp = false
       useStore.setState({ voice: 'idle', interim: '' })
@@ -96,9 +117,9 @@ function startEars() {
       stopEars = null
       if (rest.split(/\s+/).filter(Boolean).length >= 2) {
         followUp = true
-        void useStore.getState().send(rest, { speak: true })
+        void sendSpoken(rest, true)
       } else {
-        void toggleListening()
+        void toggleListening('name')
       }
     })
   } else {
@@ -173,7 +194,7 @@ function onDoubleClap() {
   const { voice } = useStore.getState()
   if (voice === 'speaking') return interrupt()
   if (voice === 'idle') {
-    void toggleListening()
+    void toggleListening('clap')
   }
 }
 

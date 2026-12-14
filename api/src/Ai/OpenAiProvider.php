@@ -14,7 +14,14 @@ final class OpenAiProvider extends Provider
     }
 
     /** Convert neutral messages to OpenAI format (also used for the local relay). */
-    public static function toOpenAi(string $system, array $messages): array
+    /**
+     * Gemini 3 "thinking" models attach a thought_signature to every function
+     * call and require it back on the next turn. Calls stored before we kept
+     * it (or made by another provider) get Google's documented placeholder.
+     */
+    private const GEMINI_SKIP_SIGNATURE = 'skip_thought_signature_validator';
+
+    public static function toOpenAi(string $system, array $messages, bool $gemini = false): array
     {
         $out = [['role' => 'system', 'content' => $system]];
         foreach ($messages as $m) {
@@ -23,11 +30,19 @@ final class OpenAiProvider extends Provider
             } elseif ($m['role'] === 'assistant') {
                 $msg = ['role' => 'assistant', 'content' => $m['text'] ?? ''];
                 if (!empty($m['tool_calls'])) {
-                    $msg['tool_calls'] = array_map(fn ($tc) => [
-                        'id' => $tc['id'],
-                        'type' => 'function',
-                        'function' => ['name' => $tc['name'], 'arguments' => json_encode((object) ($tc['args'] ?? []))],
-                    ], $m['tool_calls']);
+                    // In parallel calls Gemini signs only the first; others are sent as they came.
+                    $anySig = (bool) array_filter($m['tool_calls'], fn ($tc) => !empty($tc['signature']));
+                    $msg['tool_calls'] = array_map(function ($tc) use ($gemini, $anySig) {
+                        $call = [
+                            'id' => $tc['id'],
+                            'type' => 'function',
+                            'function' => ['name' => $tc['name'], 'arguments' => json_encode((object) ($tc['args'] ?? []))],
+                        ];
+                        if ($gemini && (!empty($tc['signature']) || !$anySig)) {
+                            $call['extra_content'] = ['google' => ['thought_signature' => $tc['signature'] ?? self::GEMINI_SKIP_SIGNATURE]];
+                        }
+                        return $call;
+                    }, $m['tool_calls']);
                 }
                 $out[] = $msg;
             } elseif ($m['role'] === 'tool') {
@@ -51,11 +66,16 @@ final class OpenAiProvider extends Provider
         $calls = [];
         foreach ($msg['tool_calls'] ?? [] as $tc) {
             $args = json_decode($tc['function']['arguments'] ?? '{}', true);
-            $calls[] = [
+            $call = [
                 'id' => (string) ($tc['id'] ?? ('call_' . bin2hex(random_bytes(6)))),
                 'name' => (string) ($tc['function']['name'] ?? ''),
                 'args' => is_array($args) ? $args : [],
             ];
+            $sig = $tc['extra_content']['google']['thought_signature'] ?? null;
+            if (is_string($sig) && $sig !== '') {
+                $call['signature'] = $sig;
+            }
+            $calls[] = $call;
         }
         $content = $msg['content'] ?? '';
         if (is_array($content)) {
@@ -66,7 +86,8 @@ final class OpenAiProvider extends Provider
 
     public function complete(string $system, array $messages, array $tools, float $temperature): array
     {
-        $payload = ['model' => $this->model, 'messages' => self::toOpenAi($system, $messages)];
+        $gemini = str_contains($this->baseUrl, 'generativelanguage.googleapis.com');
+        $payload = ['model' => $this->model, 'messages' => self::toOpenAi($system, $messages, $gemini)];
         // Reasoning models reject a custom temperature; only send it when not default.
         if (abs($temperature - 1.0) > 0.01 && !preg_match('/^(o\d|gpt-5)/', $this->model)) {
             $payload['temperature'] = $temperature;

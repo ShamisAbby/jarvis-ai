@@ -32,6 +32,7 @@ final class Settings
         'wake_word' => ['0', 'bool', null],
         'listen_mode' => ['wake', 'enum', ['push', 'wake', 'open']],
         'clap_wake' => ['1', 'bool', null],
+        'acknowledge' => ['1', 'bool', null],
         'auto_speak' => ['1', 'bool', null],
         'accent_hue' => ['190', 'string', 3],
         'location_name' => ['Zanzibar, TZ', 'string', 80],

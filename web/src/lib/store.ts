@@ -155,7 +155,7 @@ export const useStore = create<Store>((set, getState) => ({
       pitch: Number(str(s, 'voice_pitch', '1')),
       lang: str(s, 'speech_lang', 'en-GB'),
     }, (l) => set({ level: l }))
-    if (getState().voice === 'speaking') set({ voice: 'idle', level: 0 })
+    if (getState().voice === 'speaking') set({ voice: getState().busy ? 'thinking' : 'idle', level: 0 })
   },
 
   pollAgent: async () => {

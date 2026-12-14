@@ -235,6 +235,20 @@ try {
     check('localhost blocked', true);
 }
 
+echo "Gemini thought signatures\n";
+$parsed = \Jarvis\Ai\OpenAiProvider::fromOpenAi(['content' => '', 'tool_calls' => [
+    ['id' => 'a', 'function' => ['name' => 'get_weather', 'arguments' => '{}'], 'extra_content' => ['google' => ['thought_signature' => 'SIG123']]],
+    ['id' => 'b', 'function' => ['name' => 'world_time', 'arguments' => '{"timezone":"Asia/Tokyo"}']],
+]]);
+check('signature captured from Gemini response', $parsed['tool_calls'][0]['signature'] === 'SIG123' && !isset($parsed['tool_calls'][1]['signature']));
+$hist = [['role' => 'user', 'text' => 'hi'], ['role' => 'assistant', 'text' => ''] + $parsed];
+$out = \Jarvis\Ai\OpenAiProvider::toOpenAi('sys', $hist, true);
+check('signature echoed back to Gemini', $out[2]['tool_calls'][0]['extra_content']['google']['thought_signature'] === 'SIG123' && !isset($out[2]['tool_calls'][1]['extra_content']));
+$legacy = \Jarvis\Ai\OpenAiProvider::toOpenAi('sys', [['role' => 'user', 'text' => 'x'], ['role' => 'assistant', 'text' => '', 'tool_calls' => [['id' => 'c', 'name' => 'get_weather', 'args' => []]]]], true);
+check('old unsigned calls get the skip placeholder', $legacy[2]['tool_calls'][0]['extra_content']['google']['thought_signature'] === 'skip_thought_signature_validator');
+$openai = \Jarvis\Ai\OpenAiProvider::toOpenAi('sys', $hist, false);
+check('no Gemini fields sent to other providers', !isset($openai[2]['tool_calls'][0]['extra_content']));
+
 echo "Calendar parser\n";
 $ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20300107T090000Z\r\nDTEND:20300107T100000Z\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4\r\nSUMMARY:Stand\r\n -up\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20300110\r\nSUMMARY:Holiday\\, beach\r\nEND:VEVENT\r\nEND:VCALENDAR";
 $tz = new DateTimeZone('UTC');
