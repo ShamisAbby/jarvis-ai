@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { get, str, type SysStatus, type Weather } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -42,7 +43,7 @@ function Meter({ label, value, display }: { label: string; value: number | null 
 
 /** Uses the Local Agent when paired; otherwise shows the server's health. */
 export function SystemStatus() {
-  const { sys, agentState } = useStore()
+  const { sys, agentState } = useStore(useShallow((s) => ({ sys: s.sys, agentState: s.agentState })))
   const [server, setServer] = useState<SysStatus | null>(null)
   useEffect(() => {
     if (agentState === 'online') return
@@ -67,7 +68,7 @@ export function SystemStatus() {
 }
 
 export function VoiceControl() {
-  const { voice, interim, settings, saveSettings, clapActive, audioUnlocked, toast } = useStore()
+  const { voice, interim, settings, saveSettings, clapActive, audioUnlocked, toast } = useStore(useShallow((s) => ({ voice: s.voice, interim: s.interim, settings: s.settings, saveSettings: s.saveSettings, clapActive: s.clapActive, audioUnlocked: s.audioUnlocked, toast: s.toast })))
   const mode = str(settings, 'listen_mode', 'push')
   const name = str(settings, 'assistant_name', 'Jarvis')
   const label = { idle: mode === 'push' ? 'Standby' : 'Awaiting command', listening: 'Listening…', thinking: 'Processing…', speaking: 'Speaking…' }[voice]
@@ -100,7 +101,7 @@ export function VoiceControl() {
 }
 
 export function QuickCommands() {
-  const { agentState, send, runQuick, toast, say, settings } = useStore()
+  const { agentState, send, runQuick, toast, say, settings } = useStore(useShallow((s) => ({ agentState: s.agentState, send: s.send, runQuick: s.runQuick, toast: s.toast, say: s.say, settings: s.settings })))
   const online = agentState === 'online'
   const [confirming, setConfirming] = useState(false)
   const run = async (fn: () => Promise<string>) => {
@@ -153,7 +154,7 @@ export function QuickCommands() {
 }
 
 export function NetworkTraffic() {
-  const { netHistory, agentState, sys } = useStore()
+  const { netHistory, agentState, sys } = useStore(useShallow((s) => ({ netHistory: s.netHistory, agentState: s.agentState, sys: s.sys })))
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current
@@ -274,7 +275,7 @@ const fmtUptime = (s?: number) => {
 }
 
 export function SystemInfo() {
-  const { sys, agentState, user, agentVersion } = useStore()
+  const { sys, agentState, user, agentVersion } = useStore(useShallow((s) => ({ sys: s.sys, agentState: s.agentState, user: s.user, agentVersion: s.agentVersion })))
   const [batt, setBatt] = useState<{ level: number; charging: boolean } | null>(null)
   useEffect(() => {
     const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean; addEventListener: (e: string, f: () => void) => void }> }

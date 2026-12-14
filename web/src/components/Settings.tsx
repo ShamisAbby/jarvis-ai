@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useState, type ReactNode } from 'react'
 import { agent, agentToken } from '../lib/agent'
 import { del, get, post, str, type SecretState } from '../lib/api'
@@ -31,7 +32,7 @@ export function SettingsPage() {
 
 /** Local form state over a subset of settings, saved together. */
 function useForm(keys: string[]) {
-  const { settings, saveSettings, toast } = useStore()
+  const { settings, saveSettings, toast } = useStore(useShallow((s) => ({ settings: s.settings, saveSettings: s.saveSettings, toast: s.toast })))
   const [v, setV] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   useEffect(() => {
@@ -96,7 +97,7 @@ const PROVIDERS = [
 ] as const
 
 function AiSettings() {
-  const { settings, saveSettings, toast } = useStore()
+  const { settings, saveSettings, toast } = useStore(useShallow((s) => ({ settings: s.settings, saveSettings: s.saveSettings, toast: s.toast })))
   const f = useForm(['provider', 'model', 'temperature'])
   const [keys, setKeys] = useState<Record<string, string>>({})
   const [models, setModels] = useState<string[]>([])
@@ -167,7 +168,7 @@ function AiSettings() {
 }
 
 function VoiceSettings() {
-  const { settings, saveSettings, say, toast } = useStore()
+  const { settings, saveSettings, say, toast } = useStore(useShallow((s) => ({ settings: s.settings, saveSettings: s.saveSettings, say: s.say, toast: s.toast })))
   const f = useForm(['voice_engine', 'voice_name', 'voice_rate', 'voice_pitch', 'speech_lang', 'elevenlabs_voice_id', 'auto_speak', 'listen_mode', 'clap_wake', 'acknowledge'])
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(browserVoices())
   const [elKey, setElKey] = useState('')
@@ -234,7 +235,7 @@ function VoiceSettings() {
 }
 
 function Location() {
-  const { toast } = useStore()
+  const { toast } = useStore(useShallow((s) => ({ toast: s.toast })))
   const f = useForm(['location_name', 'location_lat', 'location_lon', 'timezone', 'world_clocks'])
   const [q, setQ] = useState('')
   const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
@@ -271,7 +272,7 @@ function Location() {
 }
 
 function Computer() {
-  const { settings, toast, pollAgent, agentState } = useStore()
+  const { settings, toast, pollAgent, agentState } = useStore(useShallow((s) => ({ settings: s.settings, toast: s.toast, pollAgent: s.pollAgent, agentState: s.agentState })))
   const f = useForm(['agent_url'])
   const [token, setToken] = useState(agentToken.get())
   const [caps, setCaps] = useState<Awaited<ReturnType<typeof agent.capabilities>> | null>(null)
@@ -324,7 +325,7 @@ function Computer() {
 }
 
 function Integrations() {
-  const { settings, saveSettings, toast } = useStore()
+  const { settings, saveSettings, toast } = useStore(useShallow((s) => ({ settings: s.settings, saveSettings: s.saveSettings, toast: s.toast })))
   const f = useForm(['imap_host', 'imap_user'])
   const [secret, setSecret] = useState<Record<string, string>>({})
   const set = (k: string) => (v: string) => setSecret({ ...secret, [k]: v })
@@ -360,7 +361,7 @@ function Integrations() {
 interface SessionRow { id: number; ip: string; user_agent: string; last_seen_at: string; current: boolean }
 
 function Security() {
-  const { toast } = useStore()
+  const { toast } = useStore(useShallow((s) => ({ toast: s.toast })))
   const [cur, setCur] = useState('')
   const [next, setNext] = useState('')
   const [sessions, setSessions] = useState<SessionRow[]>([])

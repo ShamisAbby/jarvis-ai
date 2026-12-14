@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { useEffect, useRef, useState } from 'react'
@@ -24,7 +25,7 @@ const TOOL_LABEL: Record<string, string> = {
 }
 
 export function Center() {
-  const { voice, messages, actions, busy, settings, user, interim } = useStore()
+  const { voice, messages, actions, busy, settings, user, interim } = useStore(useShallow((s) => ({ voice: s.voice, messages: s.messages, actions: s.actions, busy: s.busy, settings: s.settings, user: s.user, interim: s.interim })))
   const name = str(settings, 'assistant_name', 'JARVIS')
   const title = str(settings, 'user_title', 'Sir')
   const stateText = { idle: 'ONLINE', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING' }[voice]
@@ -53,7 +54,7 @@ export function Center() {
 }
 
 function Toolbar() {
-  const { drawer, setDrawer, newConversation } = useStore()
+  const { drawer, setDrawer, newConversation } = useStore(useShallow((s) => ({ drawer: s.drawer, setDrawer: s.setDrawer, newConversation: s.newConversation })))
   const items: [string, string][] = [['history', 'History'], ['tasks', 'Tasks'], ['notes', 'Notes'], ['reminders', 'Reminders'], ['memory', 'Memory'], ['files', 'Files'], ['inbox', 'Mail & Calendar'], ['settings', 'Settings']]
   return (
     <nav className="toolbar" aria-label="Jarvis sections">
@@ -93,7 +94,7 @@ function Conversation({ messages, actions, busy, assistant }: { messages: Return
 }
 
 function ActionCard({ a }: { a: PendingAction }) {
-  const { decide, agentState } = useStore()
+  const { decide, agentState } = useStore(useShallow((s) => ({ decide: s.decide, agentState: s.agentState })))
   const out = a.output == null ? '' : typeof a.output === 'string' ? a.output : JSON.stringify(a.output, null, 2)
   return (
     <div className={`action-card ${a.risk}`}>
@@ -121,7 +122,7 @@ function ActionCard({ a }: { a: PendingAction }) {
 }
 
 function CommandBar() {
-  const { send, busy, voice, toast } = useStore()
+  const { send, busy, voice, toast } = useStore(useShallow((s) => ({ send: s.send, busy: s.busy, voice: s.voice, toast: s.toast })))
   const [text, setText] = useState('')
   const ta = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)

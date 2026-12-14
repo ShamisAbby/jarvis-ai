@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useState } from 'react'
 import { agent } from './lib/agent'
 import { ApiError, get, post, setUnauthorizedHandler, str, type AuthStatus, type Reminder } from './lib/api'
@@ -10,7 +11,7 @@ import { ClockWeather, GlobalMap, NetworkTraffic, QuickCommands, SystemInfo, Sys
 import { CloseIcon } from './components/Icons'
 
 export function App() {
-  const { auth, setAuth, settings, loadSettings } = useStore()
+  const { auth, setAuth, settings, loadSettings } = useStore(useShallow((s) => ({ auth: s.auth, setAuth: s.setAuth, settings: s.settings, loadSettings: s.loadSettings })))
   const [bootError, setBootError] = useState('')
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function App() {
 }
 
 function Hud() {
-  const { pollAgent, agentState, settings, toast, say } = useStore()
+  const { pollAgent, agentState, settings, toast, say } = useStore(useShallow((s) => ({ pollAgent: s.pollAgent, agentState: s.agentState, settings: s.settings, toast: s.toast, say: s.say })))
 
   // Local Agent polling: fast when online, slow when not.
   useEffect(() => {
@@ -129,7 +130,7 @@ function SignOut() {
 }
 
 function Toasts() {
-  const { toasts, dismissToast } = useStore()
+  const { toasts, dismissToast } = useStore(useShallow((s) => ({ toasts: s.toasts, dismissToast: s.dismissToast })))
   return (
     <div className="toasts" role="status">
       {toasts.map((t) => (

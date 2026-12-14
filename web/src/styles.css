@@ -75,12 +75,14 @@ button { cursor: pointer; }
   padding: 1px;
   background: linear-gradient(160deg, var(--c-soft), var(--c-dim) 40%, var(--c-soft));
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-  filter: drop-shadow(0 0 8px hsl(var(--hue) 100% 50% / .25));
   flex-shrink: 0;
+  /* glow via a cheap static gradient instead of a filter: filters on panels that
+     contain animated canvases are re-rendered every frame and cause stutter */
+  contain: layout paint;
 }
 .panel > .inner {
-  background: var(--panel);
-  backdrop-filter: blur(6px);
+  background: linear-gradient(160deg, rgba(6, 22, 33, .94), rgba(3, 12, 19, .94));
+  box-shadow: inset 0 0 18px hsl(var(--hue) 100% 50% / .10);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   padding: 12px 16px 14px;
   height: 100%;
@@ -126,6 +128,9 @@ button { cursor: pointer; }
 /* ---------------- reactor core ---------------- */
 .core-wrap { position: relative; flex: 1 1 auto; min-height: 220px; display: grid; place-items: center; container-type: size; }
 .core-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* static glow + dark centre behind the core: plain CSS, costs nothing per frame */
+.core-halo { position: absolute; width: 98cqmin; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,16,24,.9) 0 20%, rgba(0,10,16,.55) 21%, hsl(var(--hue) 100% 55% / .10) 22%, hsl(var(--hue) 100% 55% / .05) 55%, transparent 70%); }
 .core-label { position: relative; text-align: center; pointer-events: none; }
 .core-label .name { font-family: var(--font); font-weight: 600; font-size: clamp(11px, 4.6cqmin, 24px); letter-spacing: .12em; color: #e8fbff; }
 .core-label .state { font-family: var(--display); font-weight: 700; font-size: clamp(16px, 9cqmin, 52px); letter-spacing: .06em; color: var(--c); text-shadow: 0 0 14px var(--c-soft); margin: 2px 0; }
@@ -172,10 +177,10 @@ button { cursor: pointer; }
 .tagline { text-align: center; letter-spacing: .5em; font-size: 12px; color: var(--c-text); margin: 0 0 6px; opacity: .8; }
 
 /* ---------------- widgets ---------------- */
-.meter { display: grid; grid-template-columns: 100px 1fr 46px; align-items: center; gap: 10px; margin: 7px 0; font-size: 15px; letter-spacing: .06em; color: var(--c-text); font-weight: 600; }
+.meter { display: grid; grid-template-columns: 100px 1fr minmax(52px, auto); align-items: center; gap: 10px; margin: 7px 0; font-size: 15px; letter-spacing: .06em; color: var(--c-text); font-weight: 600; }
 .meter .bar { height: 10px; border: 1px solid var(--c-dim); position: relative; background: rgba(0, 30, 45, .5); }
 .meter .bar i { position: absolute; inset: 1px auto 1px 1px; background: linear-gradient(90deg, var(--c-soft), var(--c)); box-shadow: 0 0 8px var(--c-soft); transition: width .6s ease; }
-.meter b { text-align: right; color: #fff; font-weight: 600; }
+.meter b { text-align: right; color: #fff; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kv { display: grid; grid-template-columns: auto 12px 1fr; gap: 4px 6px; font-size: 15px; font-weight: 500; }
 .kv span:nth-child(3n+1) { color: var(--c-text); }
 .kv span:nth-child(3n+2) { color: var(--muted); }
@@ -276,7 +281,7 @@ canvas.wave { width: 100%; height: 56px; display: block; margin-top: 8px; }
   .msg { font-size: 15px; max-width: 94%; }
   .cmdbar .inner { padding: 6px 18px; }
   .tagline { display: none; }
-  .meter { grid-template-columns: 86px 1fr 42px; }
+  .meter { grid-template-columns: 86px 1fr minmax(48px, auto); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

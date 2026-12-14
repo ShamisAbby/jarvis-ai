@@ -1,3 +1,4 @@
+import { meter } from './meter'
 /**
  * Everything about *when* Jarvis listens.
  *
@@ -66,12 +67,12 @@ export async function toggleListening(called?: 'name' | 'clap') {
   // Let the background recogniser release the microphone first.
   if (hadEars) await new Promise((r) => setTimeout(r, 250))
   const lang = str(st.settings, 'speech_lang', 'en-GB')
-  const { handle, result } = listenOnce(lang, (t) => useStore.setState({ interim: t }), (l) => useStore.setState({ level: l }))
+  const { handle, result } = listenOnce(lang, (t) => useStore.setState({ interim: t }), (l) => { meter.level = l })
   current = handle
   try {
     const text = await result
     current = null
-    useStore.setState({ level: 0 })
+    meter.level = 0
     if (text) {
       followUp = listenMode() !== 'push'
       await sendSpoken(text, !!called)
@@ -82,7 +83,7 @@ export async function toggleListening(called?: 'name' | 'clap') {
   } catch (e) {
     current = null
     followUp = false
-    useStore.setState({ voice: 'idle', interim: '', level: 0 })
+    useStore.setState({ voice: 'idle', interim: '' })
     // Hands-free triggers must not spam the screen: report a given failure once a minute.
     const msg = e instanceof Error ? e.message : String(e)
     if (Date.now() - lastErrorAt > 60000 || msg !== lastError) useStore.getState().toast(msg, 'error')
@@ -96,7 +97,7 @@ export function interrupt() {
   current?.abort()
   current = null
   followUp = false
-  useStore.setState({ voice: useStore.getState().busy ? 'thinking' : 'idle', level: 0 })
+  useStore.setState({ voice: useStore.getState().busy ? 'thinking' : 'idle' })
 }
 
 // ------------------------------------------------------------------ ears

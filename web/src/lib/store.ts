@@ -1,3 +1,4 @@
+import { meter } from './meter'
 import { create } from 'zustand'
 import { agent, agentToken } from './agent'
 import { ApiError, get, patch, post, setCsrf, str, type Action, type AuthStatus, type ChatResult, type Message, type Settings, type SysStatus, type User } from './api'
@@ -22,7 +23,6 @@ interface Store {
   actions: PendingAction[]
   busy: boolean
   voice: VoiceState
-  level: number
   interim: string
   agentState: AgentState
   agentVersion: string
@@ -39,7 +39,6 @@ interface Store {
   loadSettings: () => Promise<void>
   saveSettings: (s: Record<string, unknown>) => Promise<void>
   setVoice: (v: VoiceState) => void
-  setLevel: (l: number) => void
   setInterim: (t: string) => void
   setDrawer: (d: string | null, tab?: string) => void
   toast: (text: string, kind?: Toast['kind']) => void
@@ -65,7 +64,6 @@ export const useStore = create<Store>((set, getState) => ({
   actions: [],
   busy: false,
   voice: 'idle',
-  level: 0,
   interim: '',
   agentState: agentToken.get() ? 'offline' : 'unpaired',
   agentVersion: '',
@@ -93,7 +91,6 @@ export const useStore = create<Store>((set, getState) => ({
     document.documentElement.style.setProperty('--hue', str(s, 'accent_hue', '190'))
   },
   setVoice: (v) => set({ voice: v }),
-  setLevel: (l) => set({ level: l }),
   setInterim: (t) => set({ interim: t }),
   setDrawer: (d, tab) => set(tab ? { drawer: d, settingsTab: tab } : { drawer: d }),
   toast: (text, kind = 'info') => {
@@ -154,8 +151,8 @@ export const useStore = create<Store>((set, getState) => ({
       rate: Number(str(s, 'voice_rate', '1')),
       pitch: Number(str(s, 'voice_pitch', '1')),
       lang: str(s, 'speech_lang', 'en-GB'),
-    }, (l) => set({ level: l }))
-    if (getState().voice === 'speaking') set({ voice: getState().busy ? 'thinking' : 'idle', level: 0 })
+    }, (l) => { meter.level = l })
+    if (getState().voice === 'speaking') set({ voice: getState().busy ? 'thinking' : 'idle' })
   },
 
   pollAgent: async () => {

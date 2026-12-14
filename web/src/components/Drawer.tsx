@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, del, get, patch, post, type Conversation, type FileItem, type Memory, type Note, type Reminder, type Task } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -9,7 +10,7 @@ const TITLES: Record<string, string> = {
 }
 
 export function Drawer() {
-  const { drawer, setDrawer } = useStore()
+  const { drawer, setDrawer } = useStore(useShallow((s) => ({ drawer: s.drawer, setDrawer: s.setDrawer })))
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(null)
     window.addEventListener('keydown', k)
@@ -68,7 +69,7 @@ const Err = ({ e }: { e: string }) => (e ? <p className="err">{e}</p> : null)
 function History() {
   const [q, setQ] = useState('')
   const { data, error, act } = useData<Conversation[]>(`/conversations${q ? '?q=' + encodeURIComponent(q) : ''}`, [q])
-  const { openConversation, conversationId, newConversation } = useStore()
+  const { openConversation, conversationId, newConversation } = useStore(useShallow((s) => ({ openConversation: s.openConversation, conversationId: s.conversationId, newConversation: s.newConversation })))
   return (
     <div className="list">
       <input className="input" placeholder="Search conversations…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -238,7 +239,7 @@ function Memories() {
 
 function Files() {
   const { data, error, act } = useData<FileItem[]>('/files')
-  const { send, setDrawer } = useStore()
+  const { send, setDrawer } = useStore(useShallow((s) => ({ send: s.send, setDrawer: s.setDrawer })))
   const upload = (f: File) => {
     const form = new FormData()
     form.append('file', f)
@@ -280,7 +281,7 @@ interface CalEvent { title: string; location: string; all_day: boolean; start: s
 
 function Inbox() {
   const [tab, setTab] = useState<'calendar' | 'mail'>('calendar')
-  const { send, setDrawer } = useStore()
+  const { send, setDrawer } = useStore(useShallow((s) => ({ send: s.send, setDrawer: s.setDrawer })))
   const cal = useData<{ configured: boolean; events: CalEvent[] }>('/calendar?days=14')
   const [mail, setMail] = useState<MailItem[] | null>(null)
   const [mailErr, setMailErr] = useState('')
