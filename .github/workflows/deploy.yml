@@ -97,17 +97,20 @@ jobs:
         run: |
           git config --global user.name "jarvis-deploy[bot]"
           git config --global user.email "jarvis-deploy@users.noreply.github.com"
-          git fetch origin production --depth=1 || true
-          rm -rf /tmp/prod && mkdir /tmp/prod && cd /tmp/prod
-          git init -q -b production
-          if git -C "$GITHUB_WORKSPACE" rev-parse -q --verify origin/production >/dev/null; then
-            git fetch -q "$GITHUB_WORKSPACE" refs/remotes/origin/production:refs/heads/production-prev && git reset -q --soft production-prev
+          REMOTE="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          rm -rf /tmp/prod
+          if git ls-remote --exit-code --heads "$REMOTE" production >/dev/null; then
+            git clone -q --depth 1 --branch production "$REMOTE" /tmp/prod
+          else
+            mkdir /tmp/prod && git -C /tmp/prod init -q -b production && git -C /tmp/prod remote add origin "$REMOTE"
           fi
+          cd /tmp/prod
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -R "$GITHUB_WORKSPACE/release/." .
           printf 'storage/\n' > .gitignore
           git add -A
           git commit -q -m "Release $VERSION (from ${GITHUB_SHA::10})" --allow-empty
-          git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" production:production
+          git push -q origin HEAD:production
 
       - name: Upload and activate (SSH)
         if: ${{ steps.key.outputs.ssh == 'true' && (github.event.inputs.rollback_to == '' || github.event.inputs.rollback_to == null) }}
