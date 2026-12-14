@@ -223,11 +223,11 @@ function VoiceSettings() {
           <option value="open">Always listening: everything I say is a command (quiet rooms)</option>
         </select>
       </Field>
-      <label className="check"><input type="checkbox" checked={f.v.acknowledge !== '0'} onChange={(e) => f.set('acknowledge', e.target.checked ? '1' : '0')} /> Answer when called (“Yes, {str(settings, 'user_title', 'Sir')}?”, “Checking the weather, {str(settings, 'user_title', 'Sir')}.”)</label>
+      <label className="check"><input type="checkbox" checked={f.v.acknowledge !== '0'} onChange={(e) => f.set('acknowledge', e.target.checked ? '1' : '0')} /> Answer when called (“Yes {str(settings, 'user_title', 'Sir')}?”, “Checking the weather {str(settings, 'user_title', 'Sir')}.”)</label>
       <label className="check"><input type="checkbox" checked={f.v.clap_wake !== '0'} disabled={f.v.listen_mode === 'push' || !f.v.listen_mode} onChange={(e) => f.set('clap_wake', e.target.checked ? '1' : '0')} /> Double clap 👏👏 wakes Jarvis (and interrupts it while speaking)</label>
       <div className="row-gap">
         <button className="btn primary" disabled={f.saving}>Save</button>
-        <button type="button" className="btn" onClick={() => void say(`Good day, ${str(settings, 'user_title', 'Sir')}. All systems are online.`)}>Test voice</button>
+        <button type="button" className="btn" onClick={() => void say(`Good day ${str(settings, 'user_title', 'Sir')}. All systems are online.`)}>Test voice</button>
       </div>
     </form>
   )

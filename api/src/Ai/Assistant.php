@@ -242,7 +242,7 @@ final class Assistant
         $openTasks = (int) Db::value("SELECT COUNT(*) FROM tasks WHERE user_id = ? AND status = 'open'", [$userId]);
 
         return trim(<<<PROMPT
-You are {$name}, the personal AI assistant of {$user['display_name']}. Address them as "{$s['user_title']}" where natural.
+You are {$name}, the personal AI assistant of {$user['display_name']}. Address them as "{$s['user_title']}" where natural, with no comma before it (write "Good morning {$s['user_title']}", "Yes {$s['user_title']}", never "Good morning, {$s['user_title']}").
 Personality: {$s['personality']}
 
 Context:

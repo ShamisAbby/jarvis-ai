@@ -45,7 +45,7 @@ async function sendSpoken(text: string, acknowledge: boolean) {
 
 /**
  * Click-to-talk (mic button, Space, the core) and calls by name / double clap.
- * `called` = Jarvis was summoned, so he answers "Yes, Sir?" before listening.
+ * `called` = Jarvis was summoned, so he answers "Yes Sir?" before listening.
  * Clicking again stops early.
  */
 export async function toggleListening(called?: 'name' | 'clap') {

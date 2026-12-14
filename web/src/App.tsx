@@ -85,7 +85,7 @@ function Hud() {
         for (const r of due) {
           toast(`⏰ ${r.text}`, 'reminder')
           if ('Notification' in window && Notification.permission === 'granted') new Notification('Jarvis reminder', { body: r.text, tag: `rem-${r.id}` })
-          void say(`Excuse me, ${str(useStore.getState().settings, 'user_title', 'Sir')}. A reminder: ${r.text}`)
+          void say(`Excuse me ${str(useStore.getState().settings, 'user_title', 'Sir')}. A reminder: ${r.text}`)
         }
       } catch { /* offline; try again */ }
     }

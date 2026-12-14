@@ -28,7 +28,7 @@ export function Center() {
   const name = str(settings, 'assistant_name', 'JARVIS')
   const title = str(settings, 'user_title', 'Sir')
   const stateText = { idle: 'ONLINE', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING' }[voice]
-  const hint = voice === 'listening' ? (interim || 'Go ahead…') : voice === 'thinking' ? 'One moment…' : `How can I help you, ${title}?`
+  const hint = voice === 'listening' ? (interim || 'Go ahead…') : voice === 'thinking' ? 'One moment…' : `How can I help you ${title}?`
   return (
     <div className="center">
       <header className="title">
