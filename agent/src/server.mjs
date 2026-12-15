@@ -14,13 +14,13 @@ import { timingSafeEqual } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { audit, loadConfig } from './config.mjs'
-import { RISK, PolicyError } from './policy.mjs'
+import { RISK, SELF_CONFIRMING, PolicyError } from './policy.mjs'
 import { execute } from './actions.mjs'
 import { nativeConfirm } from './confirm.mjs'
 import { systemInfo } from './system.mjs'
 import * as llm from './llm.mjs'
 
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 
 export function createAgent(cfg, deps = {}) {
   const confirm = deps.confirm ?? nativeConfirm
@@ -105,7 +105,7 @@ export function createAgent(cfg, deps = {}) {
         const risk = RISK[type]
         if (!risk) throw new PolicyError(`Unknown action "${type}".`, 400)
         if (risk !== 'low' && approved !== true) throw new PolicyError('This action needs your approval in Jarvis first.')
-        if (risk === 'high') {
+        if (risk === 'high' && !SELF_CONFIRMING.has(type)) {
           const ok = await confirm('Jarvis wants to act', `${describe(type, params)}\n\nAllow this?`)
           if (!ok) {
             audit('action.denied_native', { type, params })
@@ -114,7 +114,12 @@ export function createAgent(cfg, deps = {}) {
         }
         audit('action.run', { type, params, risk })
         try {
-          const output = await exec(type, params, cfg)
+          const output = await exec(type, params, cfg, confirm)
+          // self-confirming actions return {status, output} themselves
+          if (output && typeof output === 'object' && 'status' in output && 'output' in output) {
+            audit(`action.${output.status}`, { type })
+            return send(res, 200, output, o)
+          }
           audit('action.done', { type })
           return send(res, 200, { status: 'done', output }, o)
         } catch (e) {
@@ -145,6 +150,12 @@ function describe(type, p = {}) {
       return `Run approved script: ${p.name}`
     case 'power':
       return `${String(p.action).toUpperCase()} this computer`
+    case 'type_text':
+      return `Type this into the front app:\n${String(p.text).slice(0, 600)}`
+    case 'press_keys':
+      return `Press the keys: ${p.keys}`
+    case 'run_applescript':
+      return `Run this AppleScript:\n${String(p.script).slice(0, 700)}`
     default:
       return `${type} ${JSON.stringify(p)}`
   }

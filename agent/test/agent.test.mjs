@@ -115,3 +115,39 @@ test('http: DNS rebinding (wrong Host) is refused', async () => {
     assert.equal(res.statusCode, 421)
   })
 })
+
+test('mac: phone numbers and recipients', async () => {
+  const { normalizePhone, resolveRecipient } = await import('../src/mac.mjs')
+  assert.equal(normalizePhone('0772 800 257'), '255772800257')
+  assert.equal(normalizePhone('+255 772-800-257'), '255772800257')
+  assert.equal(normalizePhone('00491701234567'), '491701234567')
+  assert.throws(() => normalizePhone('12'))
+  assert.deepEqual(await resolveRecipient({ to: 'Harry', phone: '0772800257' }, {}), { name: 'Harry', phone: '255772800257' })
+  assert.deepEqual(await resolveRecipient({ to: '+255 772 800 257' }, {}), { name: '+255 772 800 257', phone: '255772800257' })
+})
+
+test('policy: AppleScript text is scanned for dangerous commands', async () => {
+  const { scanCommandText } = await import('../src/policy.mjs')
+  assert.throws(() => scanCommandText('do shell script "sudo rm -rf /"'))
+  assert.throws(() => scanCommandText('do shell script "cat ~/.ssh/id_rsa"'))
+  scanCommandText('tell application "Safari" to activate')
+})
+
+test('http: self-confirming actions skip the generic dialog and pass their own result', async () => {
+  let generic = 0
+  const deps = {
+    confirm: async () => { generic++; return true },
+    execute: async (type, params, cfg, confirm) => {
+      const ok = await confirm('x', 'To: Harry')
+      return ok ? { status: 'done', output: 'Sent to Harry.' } : { status: 'denied', output: 'no' }
+    },
+    systemInfo: async () => ({}),
+  }
+  await withAgent(deps, async (base) => {
+    const r = await fetch(base + '/action', { method: 'POST', headers: H, body: JSON.stringify({ type: 'whatsapp_send', params: { to: 'Harry', message: 'hi' }, approved: true }) })
+    assert.deepEqual(await r.json(), { status: 'done', output: 'Sent to Harry.' })
+    assert.equal(generic, 1) // only the action's own, specific dialog
+    const r2 = await fetch(base + '/action', { method: 'POST', headers: H, body: JSON.stringify({ type: 'whatsapp_send', params: {}, approved: false }) })
+    assert.equal(r2.status, 403)
+  })
+})

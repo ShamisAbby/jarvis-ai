@@ -216,9 +216,12 @@ async function handleResult(r: ChatResult): Promise<void> {
   if (r.status === 'action_required' && r.actions) {
     useStore.setState({ actions: r.actions.map((a) => ({ ...a, state: 'waiting' as const })), voice: 'idle', busy: false })
     if (r.reply) speakIfWanted(r.reply)
-    // Low-risk read-only actions run without asking.
+    // Low-risk read-only actions run without asking; medium ones too if the
+    // user chose that in Settings → Computer. High risk always waits for a click.
+    const trustMedium = str(useStore.getState().settings, 'auto_approve_medium') === '1'
     for (const a of useStore.getState().actions) {
       if (a.risk === 'low') await executeAction(a, false)
+      else if (a.risk === 'medium' && trustMedium && useStore.getState().agentState === 'online') await executeAction(a, true)
     }
     await maybeSubmitActions()
     return

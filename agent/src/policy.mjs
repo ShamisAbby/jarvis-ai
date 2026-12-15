@@ -23,7 +23,16 @@ export const RISK = {
   run_script: 'high',
   run_command: 'high',
   power: 'high',
+  find_contact: 'medium',
+  quit_app: 'medium',
+  whatsapp_send: 'high',
+  type_text: 'high',
+  press_keys: 'high',
+  run_applescript: 'high',
 }
+
+/** Actions that show their own, more specific native confirmation. */
+export const SELF_CONFIRMING = new Set(['whatsapp_send'])
 
 export const SECRET_DIRS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.claude', '.config/gh', '.config/gcloud', '.jarvis-agent', 'Library/Keychains', 'Library/Cookies']
 export const SECRET_FILES = /^(\.env(\..*)?|\.netrc|\.git-credentials|\.npmrc|\.pypirc|\.claude\.json|id_[a-z0-9_]+|.*\.(pem|key|p12|pfx|kdbx|keychain-db))$/i
@@ -106,6 +115,12 @@ const DENY = [
   /\bcrontab\s+-r\b/, /:\(\)\s*\{\s*:\|:&\s*\};:/, />\s*\/dev\/(sd|disk|nvme)/,
   /\bhistory\s+-c\b/, /\bgit\s+push\s+.*--force/,
 ]
+
+/** Refuse text that contains a deny-listed command (used for AppleScript). */
+export function scanCommandText(text) {
+  for (const re of DENY) if (re.test(text)) throw new PolicyError('That contains a command on the deny list and will not be run.')
+  if (isSecretPath(text) || /\.ssh\/|\.env\b|keychain/i.test(text)) throw new PolicyError('Scripts may not touch credential files.')
+}
 
 /** Split a command line into argv (quotes respected). No shell is ever used. */
 export function splitCommand(cmd) {

@@ -307,6 +307,10 @@ function Computer() {
       </ol>
       <Field label="Status"><span className={`tag ${agentState === 'online' ? 'on' : 'off'}`}>{agentState.toUpperCase()}</span></Field>
       <Field label="Agent address"><input className="input" value={f.v.agent_url} onChange={(e) => f.set('agent_url', e.target.value)} /></Field>
+      <label className="check">
+        <input type="checkbox" checked={str(settings, 'auto_approve_medium') === '1'} onChange={(e) => void useStore.getState().saveSettings({ auto_approve_medium: e.target.checked ? '1' : '0' }).catch((err) => toast(err.message, 'error'))} />
+        Don’t ask before everyday actions (open/close apps, files and links, music, contact lookup). Messages, typing, shortcuts, scripts, commands and power always ask.
+      </label>
       <Field label="Pairing token"><input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></Field>
       <div className="row-gap">
         <button className="btn primary" onClick={() => void f.save().then(test)} disabled={testing}>{testing ? 'Connecting…' : 'Save & connect'}</button>

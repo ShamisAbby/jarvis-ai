@@ -4,6 +4,7 @@ import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
 import { checkAppName, checkPath, checkScript, checkUrl, existing, PolicyError, splitCommand, isSecretPath } from './policy.mjs'
 import { systemInfo } from './system.mjs'
+import { findContact, pressKeys, quitApp, runAppleScript, typeText, whatsappSend } from './mac.mjs'
 
 const OS = platform()
 const MAX_OUTPUT = 20000
@@ -71,7 +72,7 @@ async function power(action) {
 }
 
 /** Execute one already-approved action. Every argument is re-validated here. */
-export async function execute(type, params, cfg) {
+export async function execute(type, params, cfg, confirm) {
   const p = params && typeof params === 'object' ? params : {}
   switch (type) {
     case 'system_info':
@@ -119,6 +120,18 @@ export async function execute(type, params, cfg) {
     case 'power':
       await power(p.action)
       return `${p.action} requested.`
+    case 'find_contact':
+      return findContact(p.name)
+    case 'quit_app':
+      return quitApp(checkAppName(p.name))
+    case 'whatsapp_send':
+      return whatsappSend(p, cfg, confirm)
+    case 'type_text':
+      return typeText(p.text)
+    case 'press_keys':
+      return pressKeys(p.keys)
+    case 'run_applescript':
+      return runAppleScript(p.script, cfg)
     default:
       throw new PolicyError(`Unknown action "${type}".`, 400)
   }

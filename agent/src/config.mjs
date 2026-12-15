@@ -20,6 +20,10 @@ const DEFAULTS = {
   // Free-form shell commands (still approved per command, deny-listed, no shell features).
   allowCommands: false,
   commandCwd: '~',
+  // Country code added to local numbers like 0772… when messaging (Tanzania = 255).
+  defaultCountryCode: '255',
+  // Free-form AppleScript (each script is still shown to you in a native dialog).
+  allowAppleScript: false,
   // Local language model (Ollama or the OpenJarvis server — both speak the OpenAI API).
   llm: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', engine: 'openai-compatible' },
 }
