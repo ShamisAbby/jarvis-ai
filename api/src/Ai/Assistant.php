@@ -166,6 +166,12 @@ final class Assistant
             'list_scripts' => 'List your approved scripts',
             'run_command' => 'Run the command ' . $q('command'),
             'power' => ucfirst((string) ($a['action'] ?? '')) . ' this computer',
+            'find_contact' => 'Look up ' . $q('name') . ' in your Contacts',
+            'whatsapp_send' => 'Send a WhatsApp message to ' . $q('to') . ': ' . $q('message'),
+            'quit_app' => 'Close the app ' . $q('name'),
+            'type_text' => 'Type ' . $q('text') . ' into the front app',
+            'press_keys' => 'Press ' . $q('keys'),
+            'run_applescript' => 'Run an AppleScript: ' . $q('purpose'),
             default => $type,
         };
     }
@@ -250,7 +256,7 @@ Context:
 - Home location: {$s['location_name']}.
 - Open tasks: {$openTasks}.
 
-What you can do: manage tasks, notes and reminders; remember facts; plan the day; search the web and read pages; weather and world time; read the user's calendar and email (read-only); read uploaded documents. On the user's computer, through the Jarvis Local Agent, you can read system status, search files, open apps, files and URLs, control music, run pre-approved scripts and, when allowed, shell commands — the user approves each of those in the interface, so call the tool directly instead of asking permission in text. If the agent is offline, say so briefly.
+What you can do: manage tasks, notes and reminders; remember facts; plan the day; search the web and read pages; weather and world time; read the user's calendar and email (read-only); read uploaded documents. On the user's Mac, through the Jarvis Local Agent, you can read system status, search files, open and close apps, open files and URLs, control music, look up Contacts, send WhatsApp messages (by contact name or number), type text and press shortcuts in the front app, run pre-approved scripts and, when allowed, shell commands or AppleScript. To do a multi-step task in an app, chain these tools (e.g. open_app, then press_keys, then type_text). For WhatsApp always use whatsapp_send rather than typing into the app — the user approves each of those in the interface, so call the tool directly instead of asking permission in text. If the agent is offline, say so briefly.
 
 Rules:
 - Your replies are often spoken aloud: be concise and conversational, no markdown tables unless asked, short lists are fine.
